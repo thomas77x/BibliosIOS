@@ -1,61 +1,52 @@
-//
-//  ContentView.swift
-//  Biblios
-//
-//  Created by Ariadna Georgina Gómez Robledo on 23/11/26.
-//
-
 import SwiftUI
-import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query private var items: [Item]
+    @State private var sesion = SesionViewModel()
 
     var body: some View {
-        NavigationSplitView {
-            List {
-                ForEach(items) { item in
-                    NavigationLink {
-                        Text("Item at \(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))")
-                    } label: {
-                        Text(item.timestamp, format: Date.FormatStyle(date: .numeric, time: .standard))
-                    }
-                }
-                .onDelete(perform: deleteItems)
+        Group {
+            if !sesion.conectado {
+                ArranqueView()
+            } else if sesion.bibliotecario == nil {
+                LoginView()
+            } else {
+                HomeView()
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    EditButton()
-                }
-                ToolbarItem {
-                    Button(action: addItem) {
-                        Label("Add Item", systemImage: "plus")
-                    }
-                }
-            }
-        } detail: {
-            Text("Select an item")
         }
+        .environment(sesion)
     }
+}
 
-    private func addItem() {
-        withAnimation {
-            let newItem = Item(timestamp: Date())
-            modelContext.insert(newItem)
-        }
-    }
+struct ArranqueView: View {
+    @Environment(SesionViewModel.self) private var sesion
 
-    private func deleteItems(offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
+    var body: some View {
+        VStack(spacing: 16) {
+            Image(systemName: "book.closed")
+                .font(.largeTitle)
+                .foregroundStyle(.white)
+                .padding(20)
+                .background(.tint, in: .rect(cornerRadius: 16))
+            Text("Biblios").font(.largeTitle).bold()
+
+            if let error = sesion.error {
+                Text(error).foregroundStyle(.red)
+                Button("Reintentar") { Task { await sesion.despertarServidor() } }
+                    .buttonStyle(.borderedProminent)
+            } else {
+                ProgressView()
+                Text("Conectando con el servidor…").bold()
+                Text("La primera vez puede tardar entre 30 y 60 segundos mientras el servicio despierta.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
+        .multilineTextAlignment(.center)
+        .padding(32)
+        .task { await sesion.despertarServidor() }
     }
 }
 
 #Preview {
     ContentView()
-        .modelContainer(for: Item.self, inMemory: true)
 }
